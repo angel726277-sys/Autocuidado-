@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espacio 3D - Modo Libre con Invitado Especial</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <script>
+        // 1. Configuración de la Escena, Cámara y Renderizador
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // Controles de Cámara
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.enablePan = false;   
+        controls.target.set(0, 0, 0); 
+        controls.minDistance = 3.2;   
+        controls.maxDistance = 15.0;  
+
+        // 2. Creación del Fondo (Estrellas)
+        const estrellasGeometry = new THREE.BufferGeometry();
+        const estrellasCount = 3500;
+        const estrellasPos = new Float32Array(estrellasCount * 3);
+
+        for(let i = 0; i < estrellasCount * 3; i++) {
+            estrellasPos[i] = (Math.random() - 0.5) * 600;
+        }
+
+        estrellasGeometry.setAttribute('position', new THREE.BufferAttribute(estrellasPos, 3));
+        const estrellasMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.4, sizeAttenuation: true });
+        const estrellas = new THREE.Points(estrellasGeometry, estrellasMaterial);
+        scene.add(estrellas);
+
+        // 3. Creación del Planeta Tierra (Capa Base)
+        const textureLoader = new THREE.TextureLoader();
+        const tierraTextura = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_atmos_2048.jpg');
+        const tierraEspecificación = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_specular_2048.jpg');
+
+        const tierraGeometry = new THREE.SphereGeometry(2, 64, 64);
+        const tierraMaterial = new THREE.MeshPhongMaterial({
+            map: tierraTextura,
+            specularMap: tierraEspecificación,
+            shininess: 15,
+            bumpScale: 0.05
+        });
+        const tierra = new THREE.Mesh(tierraGeometry, tierraMaterial);
+        scene.add(tierra);
+
+        // Capa de Nubes
+        const nubesTextura = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_clouds_1024.png');
+        const nubesGeometry = new THREE.SphereGeometry(2.03, 64, 64);
+        const nubesMaterial = new THREE.MeshPhongMaterial({
+            map: nubesTextura,
+            transparent: true,
+            opacity: 0.4,
+            blending: THREE.AdditiveBlending
+        });
+        const nubes = new THREE.Mesh(nubesGeometry, nubesMaterial);
+        scene.add(nubes);
+
+        // Brillo Atmosférico Simulado
+        const brilloGeometry = new THREE.SphereGeometry(2.05, 64, 64);
+        const brilloMaterial = new THREE.MeshBasicMaterial({
+            color: 0x00aaff,
+            transparent: true,
+            opacity: 0.15,
+            side: THREE.BackSide
+        });
+        const brilloAtmosfera = new THREE.Mesh(brilloGeometry, brilloMaterial);
+        scene.add(brilloAtmosfera);
+
+        // ==========================================
+        // 4. CREACIÓN DEL ALIEN Y SU LONA
+        // ==========================================
+        
+        const grupoOVNI = new THREE.Group();
+
+        // Cuerpo del Platillo Volador
+        const platilloGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.15, 32);
+        const platilloMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.2 });
+        const platillo = new THREE.Mesh(platilloGeo, platilloMat);
+        platillo.scale.set(1, 1, 0.5); 
+        grupoOVNI.add(platillo);
+
+        // Cúpula del Alien (Cabina)
+        const cupulaGeo = new THREE.SphereGeometry(0.25, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+        const cupulaMat = new THREE.MeshPhongMaterial({ color: 0x00ffcc, transparent: true, opacity: 0.6, shininess: 100 });
+        const cupula = new THREE.Mesh(cupulaGeo, cupulaMat);
+        cupula.position.y = 0.05;
+        grupoOVNI.add(cupula);
+
+        // El pequeño Alien verde adentro
+        const alienGeo = new THREE.SphereGeometry(0.1, 16, 16);
+        const alienMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
+        const alien = new THREE.Mesh(alienGeo, alienMat);
+        alien.position.y = 0.1;
+        grupoOVNI.add(alien);
+
+        // Creación del cartel/lona con texto dinámico mediante Canvas de HTML
+        const canvasLona = document.createElement('canvas');
+        const ctx = canvasLona.getContext('2d');
+        canvasLona.width = 512;
+        canvasLona.height = 128;
+
+        ctx.fillStyle = '#fff7e6'; 
+        ctx.fillRect(0, 0, canvasLona.width, canvasLona.height);
+        
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = '#ff5722';
+        ctx.strokeRect(0, 0, canvasLona.width, canvasLona.height);
+
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 32px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('GUÍA DE AUTOCUIDADO SOCIAL', canvasLona.width / 2, canvasLona.height / 2);
+
+        const lonaTexture = new THREE.CanvasTexture(canvasLona);
+        
+        const lonaGeo = new THREE.PlaneGeometry(1.8, 0.45);
+        const lonaMat = new THREE.MeshBasicMaterial({ map: lonaTexture, side: THREE.DoubleSide });
+        const lonaMesh = new THREE.Mesh(lonaGeo, lonaMat);
+        
+        lonaMesh.position.set(0, -0.45, 0);
+        grupoOVNI.add(lonaMesh);
+
+        // Cuerdas/Soportes de la lona
+        const materialLinea = new THREE.LineBasicMaterial({ color: 0xffffff });
+        
+        const puntosLinea1 = [new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(-0.5, -0.25, 0)];
+        const geoLinea1 = new THREE.BufferGeometry().setFromPoints(puntosLinea1);
+        const linea1 = new THREE.Line(geoLinea1, materialLinea);
+        grupoOVNI.add(linea1);
+
+        const puntosLinea2 = [new THREE.Vector3(0.5, 0, 0), new THREE.Vector3(0.5, -0.25, 0)];
+        const geoLinea2 = new THREE.BufferGeometry().setFromPoints(puntosLinea2);
+        const linea2 = new THREE.Line(geoLinea2, materialLinea);
+        grupoOVNI.add(linea2);
+
+        scene.add(grupoOVNI);
+
+        // ==========================================
+        // 5. INTERACTIVIDAD (RAYCASTER)
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // Puedes cambiar esta URL por el enlace exacto de Google o el documento que necesites
+        const urlDestino = "https://sites.google.com/view/guia-autocuidado-social/p%C3%A1gina-principal"; 
+
+        function verificarInterseccion(event) {
+            // Soportar tanto clics de mouse como toques táctiles en móviles
+            const clienteX = event.clientX || (event.touches && event.touches[0].clientX);
+            const clienteY = event.clientY || (event.touches && event.touches[0].clientY);
+
+            if (clienteX === undefined || clienteY === undefined) return [];
+
+            // Convertir coordenadas del navegador a coordenadas normalizadas de Three.js (-1 a +1)
+            mouse.x = (clienteX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clienteY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            
+            // Buscamos si intersecta con algún objeto dentro del grupoOVNI
+            return raycaster.intersectObjects(grupoOVNI.children, true);
+        }
+
+        // Evento al hacer clic / presionar la pantalla
+        function alHacerClic(event) {
+            const intersects = verificarInterseccion(event);
+            
+            if (intersects.length > 0) {
+                // Abre la página en una pestaña nueva
+                window.open(urlDestino, '_blank');
+            }
+        }
+
+        // Evento para cambiar el cursor si pasa por encima del OVNI (solo PC)
+        function alMoverMouse(event) {
+            const intersects = verificarInterseccion(event);
+
+            if (intersects.length > 0) {
+                document.body.style.cursor = 'pointer';
+            } else {
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        // Escuchadores de eventos
+        window.addEventListener('click', alHacerClic);
+        window.addEventListener('touchstart', alHacerClic);
+        window.addEventListener('mousemove', alMoverMouse);
+
+
+        // ==========================================
+        // 6. Iluminación Cinemática
+        // ==========================================
+        const luzSolar = new THREE.DirectionalLight(0xffffff, 1.5);
+        luzSolar.position.set(7, 3, 5);
+        scene.add(luzSolar);
+
+        const luzAmbiente = new THREE.AmbientLight(0x0a1526); 
+        scene.add(luzAmbiente);
+
+        camera.position.set(0, 0, 6);
+
+        let tiempoOVNI = 0;
+
+        // 7. Animación en bucle
+        function animate() {
+            requestAnimationFrame(animate);
+
+            tierra.rotation.y += 0.0015;
+
+            nubes.rotation.y += 0.0018;
+            nubes.rotation.x += 0.0002;
+
+            tiempoOVNI += 0.005; 
+            
+            const radioX = 4.5; 
+            const radioZ = 3.5; 
+            
+            grupoOVNI.position.x = Math.cos(tiempoOVNI) * radioX;
+            grupoOVNI.position.z = Math.sin(tiempoOVNI) * radioZ;
+            grupoOVNI.position.y = Math.sin(tiempoOVNI * 2) * 0.5; 
+
+            grupoOVNI.rotation.y = -tiempoOVNI + Math.PI/2;
+            
+            lonaMesh.rotation.z = Math.sin(tiempoOVNI * 3) * 0.05;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
